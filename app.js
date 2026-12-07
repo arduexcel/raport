@@ -1507,8 +1507,12 @@ async function loadTaxiExitData(month) {
       const type = data.type || "نادیار";
       const line = data.line || "پارکینگ";
       const key = `${carNum}||${line}`;
-      if (!carLineMap[key]) carLineMap[key] = { carNum, type, line, count: 0 };
+      if (!carLineMap[key]) carLineMap[key] = { carNum, type, line, count: 0, trips: [] };
       carLineMap[key].count++;
+      carLineMap[key].trips.push({
+        date: doc.ref.parent.parent.id,
+        time: data.date && data.date.includes(" ") ? data.date.split(" ").slice(1).join(" ") : "—",
+      });
     });
   });
 
@@ -1551,10 +1555,40 @@ function renderTaxiExitRows(list) {
       <td style="font-weight:bold;font-size:15px;">${data.carNum}</td>
       <td>${data.type}</td>
       <td>${data.line}</td>
-      <td style="text-align:center;font-weight:bold;color:#c0392b;font-size:16px;">${data.count}</td>
+      <td style="text-align:center;font-weight:bold;color:#c0392b;font-size:16px;"><button type="button" style="padding:4px 10px;border:0;background:transparent;color:#c0392b;font:inherit;font-weight:bold;cursor:pointer;" onclick="showTaxiExitDetails(${taxiExitEntries.indexOf(data)})" aria-label="بینینی دەرچوونەکان">${data.count}</button></td>
     </tr>`,
     )
     .join("");
+}
+
+function showTaxiExitDetails(index) {
+  const entry = taxiExitEntries[index];
+  if (!entry) return;
+  const trips = [...entry.trips].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+  document.getElementById("taxiExitDetailsTitle").textContent = `${entry.carNum} — ${entry.type} — ${entry.line}`;
+  document.getElementById("taxiExitDetailsContent").innerHTML = `
+    <p style="text-align:center;color:#555;">مانگی: <b>${document.getElementById("taxiExitMonthPicker").value}</b></p>
+    <table><thead><tr><th>#</th><th>ژمارەی ئۆتۆمبێل</th><th>جۆری ئۆتۆمبێل</th><th>هێڵ</th><th>بەروار</th><th>کات</th></tr></thead><tbody>
+    ${trips.map((trip, i) => `<tr><td>${i + 1}</td><td>${entry.carNum}</td><td>${entry.type}</td><td>${entry.line}</td><td>${trip.date}</td><td>${trip.time}</td></tr>`).join("")}
+    </tbody></table>`;
+  document.getElementById("taxiExitDetailsModal").style.display = "flex";
+}
+
+function printTaxiExitDetails() {
+  const printContent = document.getElementById("taxi-exit-print-content");
+  const vehicleHeading = document.createElement("h3");
+  vehicleHeading.style.textAlign = "center";
+  vehicleHeading.textContent = document.getElementById("taxiExitDetailsTitle").textContent;
+  printContent.replaceChildren(vehicleHeading);
+  printContent.insertAdjacentHTML("beforeend", document.getElementById("taxiExitDetailsContent").innerHTML);
+  document.getElementById("taxi-exit-print-area").querySelector(".print-title").textContent = "ڕاپۆرتی دەرچوونی مانگانەی ئۆتۆمبێل";
+  const el = document.getElementById("taxi-exit-print-area");
+  document.body.classList.add("report-printing");
+  el.classList.add("is-printing");
+  window.print();
+  el.classList.remove("is-printing");
+  document.body.classList.remove("report-printing");
+  document.getElementById("taxi-exit-print-area").querySelector(".print-title").textContent = "ڕاپۆرتی دەرچوونی تەکسی و پاص - تێرمیناڵی سەرەکی سلێمانی";
 }
 
 function filterTaxiExitRows(query) {
